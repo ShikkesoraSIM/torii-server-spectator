@@ -1,40 +1,44 @@
-# osu-server-spectator [![dev chat](https://discordapp.com/api/guilds/188630481301012481/widget.png?style=shield)](https://discord.gg/ppy)
+# torii-server-spectator
 
-A server that handles incoming and outgoing spectator data, for active players looking to watch or broadcast to others.
+Real-time spectator, multiplayer, and matchmaking SignalR server fork maintained for [Torii](https://toriinova.com).
 
-# Testing
+## Overview
 
-To deploy this as part of a full osu! server stack deployment, [this wiki page](https://github.com/ppy/osu/wiki/Testing-web-server-full-stack-with-osu!) will serve as a good reference.
+Handles live spectator streams, multiplayer rooms, and matchmaking state in coordination with `torii-server` over an internal shared-interop channel.
 
-## Environment variables
+## Environment Variables
 
-For advanced testing purposes.
+| Envvar name | Description | Default value |
+|:---|:---|:---|
+| `SAVE_REPLAYS` | Whether to save received replay frames from clients to replay files (`1` to enable). | `""` (disabled) |
+| `REPLAY_UPLOAD_THREADS` | Number of threads to use when uploading complete replays (must be positive). | `1` |
+| `REPLAYS_PATH` | Local path to store complete replay files (`.osr`) when file storage is active. | `./replays/` |
+| `S3_KEY` | Access key ID for S3-compatible replay storage. | `""` |
+| `S3_SECRET` | Secret access key for S3-compatible replay storage. | `""` |
+| `REPLAYS_BUCKET` | Bucket name for S3-compatible replay storage. | `""` |
+| `TRACK_BUILD_USER_COUNTS` | Track connected client build counts in the database (`1` to enable). | `""` (disabled) |
+| `CLIENT_CHECK_VERSION` | Validate whether connecting clients are on a supported build (`1` to enable). | `""` (disabled) |
+| `CLIENT_CHECK_VERSION_EXEMPT_GROUPS` | Comma-delimited user group IDs exempt from client version checks. | `""` |
+| `SERVER_PORT` | Port the server listens on for incoming connections. | `80` |
+| `REDIS_HOST` | Connection string to the backend Redis instance. | `localhost` |
+| `DD_AGENT_HOST` | Hostname for optional Datadog metrics agent. | `localhost` |
+| `DB_HOST` | Hostname for the Torii MySQL instance. | `localhost` |
+| `DB_PORT` | Port for the Torii MySQL instance. | `3306` |
+| `DB_USER` | Database username for the Torii MySQL instance. | `osuweb` |
+| `SENTRY_DSN` | Optional Sentry DSN for error reporting. | `null` |
+| `SHARED_INTEROP_DOMAIN` | Root URL of the `torii-server` instance receiving shared interop requests. | `http://localhost:80` |
+| `SHARED_INTEROP_SECRET` | Shared secret matching `SHARED_INTEROP_SECRET` in `torii-server`. | `null` (required) |
+| `BANCHO_BOT_USER_ID` | System bot user ID matching the backend database. | `3` |
+| `MATCHMAKING_ROOM_ROUNDS` | Number of rounds in a matchmaking room. | `5` |
+| `MATCHMAKING_HEAD_TO_HEAD_IS_BESTOF` | Treat 1v1 matches as best-of matches ending early once decisive. | `true` |
+| `MATCHMAKING_ALLOW_SKIP` | Allow players to skip matchmaking stages. | `false` |
+| `MATCHMAKING_LOBBY_UPDATE_RATE` | Interval in seconds between matchmaking lobby updates. | `5` |
+| `MATCHMAKING_QUEUE_UPDATE_RATE` | Interval in seconds between matchmaking queue updates. | `1` |
+| `MATCHMAKING_QUEUE_BAN_DURATION` | Cooldown in seconds after declining a matchmaking invitation. | `60` |
+| `MATCHMAKING_POOL_SIZE` | Number of beatmaps per matchmaking room pool. | `50` |
 
-| Envvar name                          | Description                                                                                                                                                                                                                                    | Default value                   |
-|:-------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:--------------------------------|
-| `SAVE_REPLAYS`                       | Whether to save received replay frames from clients to replay files. `1` to enable, any other value to disable.                                                                                                                                | `""` (disabled)                 |
-| `REPLAY_UPLOAD_THREADS`              | Number of threads to use when uploading complete replays. Must be positive number.                                                                                                                                                             | `1`                             |
-| `REPLAYS_PATH`                       | Local path to store complete replay files (`.osr`) to. Only used if [`FileScoreStorage`](https://github.com/ppy/osu-server-spectator/blob/master/osu.Server.Spectator/Storage/FileScoreStorage.cs) is active.                                  | `./replays/`                    |
-| `S3_KEY`                             | An access key ID to use for uploading replays to [AWS S3](https://aws.amazon.com/s3/). Only used if [`S3ScoreStorage`](https://github.com/ppy/osu-server-spectator/blob/master/osu.Server.Spectator/Storage/S3ScoreStorage.cs) is active.      | `""`                            |
-| `S3_SECRET`                          | The secret access key to use for uploading replays to [AWS S3](https://aws.amazon.com/s3/). Only used if [`S3ScoreStorage`](https://github.com/ppy/osu-server-spectator/blob/master/osu.Server.Spectator/Storage/S3ScoreStorage.cs) is active. | `""`                            |
-| `REPLAYS_BUCKET`                     | The name of the [AWS S3](https://aws.amazon.com/s3/) bucket to upload replays to. Only used if [`S3ScoreStorage`](https://github.com/ppy/osu-server-spectator/blob/master/osu.Server.Spectator/Storage/S3ScoreStorage.cs) is active.           | `""`                            |
-| `TRACK_BUILD_USER_COUNTS`            | Whether to track how many users are on a particular build of the game and report that information to the database at `DB_{HOST,PORT}`. `1` to enable, any other value to disable.                                                              | `""` (disabled)                 |
-| `CLIENT_CHECK_VERSION`               | Whether to check whether users connecting to the server are on a build of the game that supports online play.                                                                                                                                  | `""` (disabled)                 |
-| `CLIENT_CHECK_VERSION_EXEMPT_GROUPS` | Comma-delimited list of user group IDs. Users in this group will not have their client versions checked even if `CLIENT_CHECK_VERSION` is enabled.                                                                                             | "" (empty set)                  |
-| `SERVER_PORT`                        | Which port the server should listen on for incoming connections.                                                                                                                                                                               | `80`                            |
-| `REDIS_HOST`                         | Connection string to `osu-web` Redis instance.                                                                                                                                                                                                 | `localhost`                     |
-| `DD_AGENT_HOST`                      | Hostname under which the [Datadog](https://www.datadoghq.com/) agent host can be found.                                                                                                                                                        | `localhost`                     |
-| `DB_HOST`                            | Hostname under which the `osu-web` MySQL instance can be found.                                                                                                                                                                                | `localhost`                     |
-| `DB_PORT`                            | Port under which the `osu-web` MySQL instance can be found.                                                                                                                                                                                    | `3306`                          |
-| `DB_USER`                            | Username to use when logging into the `osu-web` MySQL instance.                                                                                                                                                                                | `osuweb`                        |
-| `SENTRY_DSN`                         | A valid Sentry DSN to use for logging application events.                                                                                                                                                                                      | `null` (required in production) |
-| `SHARED_INTEROP_DOMAIN`              | The root URL of the osu-web instance to which shared interop calls should be submitted                                                                                                                                                         | `http://localhost:80`           |
-| `SHARED_INTEROP_SECRET`              | The value of the same environment variable that the target osu-web instance specifies in `.env`.                                                                                                                                               | `null` (required)               |
-| `BANCHO_BOT_USER_ID`                 | The value of the same environment variable that the target osu-web instance specified in `.env`.                                                                                                                                               | 3                               |
-| `MATCHMAKING_ROOM_ROUNDS`            | The number of rounds in a matchmaking room.                                                                                                                                                                                                    | 5                               |
-| `MATCHMAKING_HEAD_TO_HEAD_IS_BESTOF` | Whether to treat head-to-head matches (1v1) as best-of matches that end early when score is no longer attainable.                                                                                                                              | true                            |
-| `MATCHMAKING_ALLOW_SKIP`             | Whether users are allowed to skip matchmaking stages.                                                                                                                                                                                          | false                           | 
-| `MATCHMAKING_LOBBY_UPDATE_RATE`      | The rate (in seconds) at which to update the matchmaking lobby                                                                                                                                                                                 | 5                               |
-| `MATCHMAKING_QUEUE_UPDATE_RATE`      | The rate (in seconds) at which to update the matchmaking queues                                                                                                                                                                                | 1                               |
-| `MATCHMAKING_QUEUE_BAN_DURATION`     | The duration (in seconds) for which players are temporarily banned from the matchmaking queue after declining an invitation.                                                                                                                   | 60                              |
-| `MATCHMAKING_POOL_SIZE`              | The number of beatmaps per matchmaking room.                                                                                                                                                                                                   | 50                              |
+## License & Attribution
+
+This repository is licensed under the **MIT License** (see `LICENCE` and `THIRD_PARTY_LICENCES`). All upstream copyright notices and third-party attributions are preserved in full.
+
+> Torii is an independent community project and is not affiliated with, endorsed by, or sponsored by ppy Pty Ltd or any third-party rhythm game.
